@@ -4,8 +4,6 @@
 # dependencies = ["PySide6"]
 # ///
 
-"""Floating desktop widget for OpenCode Go usage (macOS PySide6 port)."""
-
 from __future__ import annotations
 
 import json
@@ -56,7 +54,6 @@ def _badge_stylesheet(bg: str, fg: str) -> str:
 
 
 def throttled_browser_prompt() -> bool:
-    """Open Go page in default browser, throttled to once per cooldown."""
     now = int(time.time())
     if STATE_FILE.exists():
         try:
@@ -80,7 +77,6 @@ def throttled_browser_prompt() -> bool:
 
 
 def open_browser() -> None:
-    """Open Go page in default browser (unthrottled)."""
     try:
         subprocess.Popen(
             ["open", core.go_url()],
@@ -94,8 +90,6 @@ def open_browser() -> None:
 
 
 class GoUsageWidget(QWidget):
-    """Floating always-on-top widget showing OpenCode Go usage."""
-
     def __init__(self) -> None:
         super().__init__()
         self.setWindowTitle("OpenCode Go Usage")
@@ -217,15 +211,11 @@ class GoUsageWidget(QWidget):
 
     def _position_bottom_right(self) -> None:
         screen = QApplication.primaryScreen().availableGeometry()
-        size = self.size()
-        x = screen.right() - size.width() - EDGE_MARGIN_PX
-        y = screen.bottom() - size.height() - EDGE_MARGIN_PX
+        x = screen.right() - self.width() - EDGE_MARGIN_PX
+        y = screen.bottom() - self.height() - EDGE_MARGIN_PX
         self.move(x, y)
 
-    # ── Refresh logic ──────────────────────────────────────────────────────
-
     def _refresh(self) -> None:
-        """Fetch + parse + update labels. Runs on every tick."""
         if not os.environ.get(core.WORKSPACE_ENV_VAR):
             self._show_error(
                 "Workspace needed",
@@ -285,11 +275,9 @@ class GoUsageWidget(QWidget):
         self.status_label.setText(f"updated {time.strftime('%H:%M:%S')}")
 
     def _update_badge(self, key: str, pct: int) -> None:
-        """Update a single badge label + color."""
         badge = self.badges[key]
         badge.setText(f"{pct}%")
-        color_class = core.color_class_for(pct)
-        badge.setStyleSheet(_badge_stylesheet(*_BADGE_COLORS[color_class]))
+        badge.setStyleSheet(_badge_stylesheet(*_BADGE_COLORS[core.color_class_for(pct)]))
 
     def _set_all_badges_grey(self) -> None:
         for badge in self.badges.values():
@@ -307,14 +295,21 @@ class GoUsageWidget(QWidget):
         self.setToolTip("")
 
 
-# ── Entry point ────────────────────────────────────────────────────────────
-
 
 def main() -> None:
     app = QApplication([])
     app.setQuitOnLastWindowClosed(True)
     widget = GoUsageWidget()
     widget.show()
+    try:
+        import objc
+
+        ns_window = objc.objc_object(c_void_p=widget.winId()).window()
+        ns_window.setLevel_(25)
+        ns_window.setCollectionBehavior_(1 | 16)
+        ns_window.setHidesOnDeactivate_(False)
+    except Exception:
+        pass
     app.exec()
 
 
